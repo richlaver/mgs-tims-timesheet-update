@@ -396,25 +396,27 @@ def _render_tims_crud_tab() -> None:
             )
             st.dataframe(tims_df, use_container_width=True)
 
-            entry_labels = {
-                idx: (
+            entry_rows = {}
+            entry_labels = {}
+            for _, row in tims_df.iterrows():
+                entry_key = f"{row['bug_time_id']}:{row['comment_id']}"
+                entry_rows[entry_key] = row
+                entry_labels[entry_key] = (
                     f"{row['Date'].strftime('%d/%m/%Y')} | {row['Duration']:.2f}h | "
                     f"Proj {row['Project Code']} / Issue {row['Issue Code']} | "
                     f"{row['Comment'] or '(no comment)'} "
                     f"[id={row['bug_time_id']}]"
                 )
-                for idx, row in tims_df.iterrows()
-            }
 
             st.divider()
             with st.expander("Update an existing entry"):
-                selected_idx = st.selectbox(
+                selected_key = st.selectbox(
                     "Select entry to edit",
                     options=list(entry_labels.keys()),
-                    format_func=lambda i: entry_labels[i],
+                    format_func=lambda k: entry_labels[k],
                     key="tims_edit_select",
                 )
-                selected_row = tims_df.loc[selected_idx]
+                selected_row = entry_rows[selected_key]
                 edit_key = f"edit_{selected_row['bug_time_id']}"
 
                 edit_project_id, edit_issue_id = _project_and_issue_selectors(
@@ -472,20 +474,23 @@ def _render_tims_crud_tab() -> None:
                         st.error(str(exc))
 
             with st.expander("Delete entries"):
-                selected_delete_indices = st.multiselect(
+                selected_delete_keys = st.multiselect(
                     "Select entries to delete",
                     options=list(entry_labels.keys()),
-                    format_func=lambda i: entry_labels[i],
+                    format_func=lambda k: entry_labels[k],
                     key="tims_delete_select",
                 )
-                if selected_delete_indices:
-                    to_delete = tims_df.loc[selected_delete_indices]
+                if selected_delete_keys:
+                    to_delete = pd.DataFrame([entry_rows[k] for k in selected_delete_keys])
                     st.warning("The following entries will be permanently deleted from TIMS:")
                     st.dataframe(to_delete, use_container_width=True)
+                    delete_confirm_key = (
+                        "tims_delete_confirm_" + "_".join(sorted(selected_delete_keys))
+                    )
                     confirm_delete = st.checkbox(
                         f"Confirm permanent deletion of {len(to_delete)} "
                         f"{'entry' if len(to_delete) == 1 else 'entries'}",
-                        key="tims_delete_confirm",
+                        key=delete_confirm_key,
                     )
                     if st.button(
                         "Delete selected entries",
