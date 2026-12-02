@@ -304,17 +304,22 @@ def _project_and_issue_selectors(
     key_prefix: str,
     default_project_id: int,
     default_issue_id: int,
+    preserve_unlisted: bool = False,
 ) -> tuple[int, int]:
     projects: dict[int, str] = st.session_state.tims_projects
     if projects:
         project_options = dict(projects)
-        if default_project_id not in project_options:
+        if preserve_unlisted and default_project_id not in project_options:
             project_options = {
                 default_project_id: "(Current / unlisted project)",
                 **project_options,
             }
         project_ids = list(project_options.keys())
-        default_idx = project_ids.index(default_project_id)
+        default_idx = (
+            project_ids.index(default_project_id)
+            if default_project_id in project_ids
+            else 0
+        )
         project_id = st.selectbox(
             "Project",
             options=project_ids,
@@ -332,7 +337,11 @@ def _project_and_issue_selectors(
 
         if issues:
             issue_options = dict(issues)
-            if project_id == default_project_id and default_issue_id not in issue_options:
+            if (
+                preserve_unlisted
+                and project_id == default_project_id
+                and default_issue_id not in issue_options
+            ):
                 issue_options = {
                     default_issue_id: "(Current / unlisted issue)",
                     **issue_options,
@@ -442,6 +451,7 @@ def _render_tims_crud_tab() -> None:
                     key_prefix=edit_key,
                     default_project_id=int(selected_row["Project Code"]),
                     default_issue_id=int(selected_row["Issue Code"]),
+                    preserve_unlisted=True,
                 )
                 edit_date = st.date_input(
                     "Date",
