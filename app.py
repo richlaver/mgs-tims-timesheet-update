@@ -307,17 +307,19 @@ def _project_and_issue_selectors(
 ) -> tuple[int, int]:
     projects: dict[int, str] = st.session_state.tims_projects
     if projects:
-        project_ids = list(projects.keys())
-        default_idx = (
-            project_ids.index(default_project_id)
-            if default_project_id in project_ids
-            else 0
-        )
+        project_options = dict(projects)
+        if default_project_id not in project_options:
+            project_options = {
+                default_project_id: "(Current / unlisted project)",
+                **project_options,
+            }
+        project_ids = list(project_options.keys())
+        default_idx = project_ids.index(default_project_id)
         project_id = st.selectbox(
             "Project",
             options=project_ids,
             index=default_idx,
-            format_func=lambda pid: f"{pid} | {projects[pid]}",
+            format_func=lambda pid: f"{pid} | {project_options[pid]}",
             key=f"{key_prefix}_project",
         )
         try:
@@ -329,7 +331,13 @@ def _project_and_issue_selectors(
             issues = {}
 
         if issues:
-            issue_ids = list(issues.keys())
+            issue_options = dict(issues)
+            if project_id == default_project_id and default_issue_id not in issue_options:
+                issue_options = {
+                    default_issue_id: "(Current / unlisted issue)",
+                    **issue_options,
+                }
+            issue_ids = list(issue_options.keys())
             issue_idx = (
                 issue_ids.index(default_issue_id)
                 if default_issue_id in issue_ids
@@ -339,7 +347,7 @@ def _project_and_issue_selectors(
                 "Issue",
                 options=issue_ids,
                 index=issue_idx,
-                format_func=lambda iid: f"{iid} | {issues[iid]}",
+                format_func=lambda iid: f"{iid} | {issue_options[iid]}",
                 key=f"{key_prefix}_issue",
             )
         else:
