@@ -72,6 +72,7 @@ def _reset_auth(notice: str | None = None) -> None:
     st.session_state.logged_in = False
     st.session_state.http_session = None
     st.session_state.otp_pending = None
+    st.session_state.uuid = ""
     st.session_state.tims_entries = None
     st.session_state.tims_projects = {}
     st.session_state.tims_issues_cache = {}
@@ -131,7 +132,7 @@ def _render_login() -> None:
     )
     manual_uuid = st.text_input(
         "TIMS UUID (optional — auto-detected from TIMS name)",
-        value=st.session_state.uuid,
+        value="",
     )
 
     col_send, col_reset = st.columns([2, 1])
@@ -170,7 +171,7 @@ def _render_login() -> None:
         if st.button("Verify OTP & Sign In", type="primary"):
             if not name.strip():
                 st.error("Please enter your TIMS name.")
-            elif not otp_code.strip():
+            elif not pending.get("already_authenticated") and not otp_code.strip():
                 st.error("Please enter the OTP code from your email.")
             else:
                 try:
@@ -185,11 +186,16 @@ def _render_login() -> None:
                         )
 
                     st.session_state.http_session = session
+                    st.session_state.otp_pending = {**pending, "already_authenticated": True}
                     st.session_state.name = name.strip()
                     st.session_state.pangolin_email = pending["email"]
 
-                    ctx = tims_api.fetch_user_context(session, name.strip())
-                    st.session_state.uuid = manual_uuid.strip() or ctx["uuid"]
+                    ctx = tims_api.fetch_user_context(
+                        session,
+                        name.strip(),
+                        fallback_uuid=manual_uuid.strip(),
+                    )
+                    st.session_state.uuid = ctx["uuid"]
                     st.session_state.tims_projects = ctx["projects"]
                     st.session_state.otp_pending = None
                     st.session_state.logged_in = True

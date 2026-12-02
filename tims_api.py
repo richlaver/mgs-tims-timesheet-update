@@ -126,7 +126,11 @@ def parse_entries_html(html: str) -> list[dict]:
     return parser.entries
 
 
-def fetch_user_context(session: rq.Session, tims_name: str) -> dict:
+def fetch_user_context(
+    session: rq.Session,
+    tims_name: str,
+    fallback_uuid: str = "",
+) -> dict:
     cleaned_name = tims_name.strip()
     if not cleaned_name:
         raise TimsAPIError("Please enter your TIMS name.")
@@ -142,7 +146,8 @@ def fetch_user_context(session: rq.Session, tims_name: str) -> dict:
         r"id=['\"]user_name['\"][^>]+value=['\"]([0-9A-Fa-f-]{36})['\"]",
         resp.text,
     )
-    uuid = match.group(1) if match else ""
+    extracted_uuid = match.group(1) if match else ""
+    uuid = fallback_uuid.strip() or extracted_uuid
     if not uuid:
         raise TimsAPIError(
             f"Could not find a TIMS UUID for username '{cleaned_name}'. "
