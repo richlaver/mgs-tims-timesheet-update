@@ -199,12 +199,15 @@ def list_entries_for_week(
     week_monday: date,
 ) -> list[dict]:
     url = f"{parameters['tims_mgs_url']}/tims_list_1.php"
+    # tims_list_1.php ignores start_date when section="C" (Current Week);
+    # section="P" (past) and section="N" (current/future) honor start_date verbatim.
+    section = "P" if week_monday < _monday_of_week(date.today()) else "N"
     try:
         resp = session.post(
             url,
             headers={"Referer": referer_for(tims_name)},
             data={
-                "section": "C",
+                "section": section,
                 "start_date": week_monday.strftime("%Y-%m-%d"),
                 "user_name": uuid.strip(),
             },
