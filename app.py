@@ -274,14 +274,19 @@ def _render_clockify_tab() -> None:
 
         if upload_record:
             try:
-                ok = upload.upload_record(
+                failed_df, session_expired = upload.upload_record(
                     st.session_state.entries,
                     st.session_state.uuid,
                     st.session_state.name,
                     st.session_state.http_session,
                 )
-                if ok:
-                    st.session_state.entries = None
+                st.session_state.entries = None if failed_df.empty else failed_df
+                if session_expired:
+                    raise pangolin_auth.PangolinSessionExpiredError(
+                        "Your Pangolin session expired during upload. "
+                        "Re-authenticate with a new OTP to retry only the remaining entries."
+                    )
+                if failed_df.empty:
                     _refresh_tims_entries()
             except pangolin_auth.PangolinSessionExpiredError as exc:
                 _handle_session_expired(exc)

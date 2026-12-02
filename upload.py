@@ -31,7 +31,7 @@ def upload_record(
     username: str,
     tims_name: str,
     session: rq.Session,
-) -> bool:
+) -> tuple[pd.DataFrame, bool]:
     def upload_wrapper(entry: pd.Series):
         try:
             upload_entry(entry, username, tims_name, session)
@@ -42,11 +42,12 @@ def upload_record(
     total_entries = len(entries)
     if total_entries == 0:
         st.info("No entries to upload.")
-        return True
+        return pd.DataFrame(columns=entries.columns), False
 
     progress_bar = st.progress(0)
     status_text = st.empty()
-    failed = []
+    failed_entries = []
+    failed_display = []
     session_expired = False
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
@@ -61,27 +62,25 @@ def upload_record(
             if exc is not None:
                 if isinstance(exc, PangolinSessionExpiredError):
                     session_expired = True
+                failed_entries.append(entry.to_dict())
                 row = entry.to_dict()
                 row["Error"] = str(exc)
-                failed.append(row)
+                failed_display.append(row)
 
             completed += 1
             progress_bar.progress(completed / total_entries)
             status_text.text(f"Uploading entry {completed} of {total_entries}...")
 
-    if session_expired:
-        raise PangolinSessionExpiredError(
-            "Your Pangolin session expired during upload. Please re-authenticate with a new OTP."
-        )
-
-    if failed:
-        st.warning(
-            f"Uploaded {total_entries - len(failed)} of {total_entries} entries; "
-            f"{len(failed)} failed."
-        )
-        with st.expander("Failed Uploads", expanded=True):
-            st.dataframe(pd.DataFrame(failed))
-        return False
+    if failed_entries:
+        failed_df = pd.DataFrame(failed_entries, columns=entries.columns)
+        if not session_expired:
+            st.warning(
+                f"Uploaded {total_entries - len(failed_entries)} of {total_entries} entries; "
+                f"{len(failed_entries)} failed. Only the failed rows remain queued for retry."
+            )
+            with st.expander("Failed Uploads", expanded=True):
+                st.dataframe(pd.DataFrame(failed_display))
+        return failed_df, session_expired
 
     st.success(f"Upload complete! Uploaded {total_entries} entries.")
-    return True
+    return pd.DataFrame(columns=entries.columns), False
